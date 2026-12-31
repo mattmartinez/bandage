@@ -1,0 +1,23 @@
+# Only on its branch: what ci.yml does for Windows on main.
+name: Windows
+on:
+  push:
+    branches: [windows-ci]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify
+  tests:
+    strategy:
+      matrix:
+        os: [windows-2025]
+    uses: ./.github/workflows/tests.yml
+    with:
+      os: ${{ matrix.os }}
