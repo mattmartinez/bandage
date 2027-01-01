@@ -1,4 +1,4 @@
-# Only on its branch: try tools/watch-test on Windows.
+# Only on its branch: the CI steps on every platform, and many more watch projects.
 name: Windows
 on:
   push:
@@ -6,18 +6,24 @@ on:
 permissions:
   contents: read
 jobs:
-  watch:
-    name: Watch from ${{ matrix.seed }}${{ matrix.control && ' without retries' || '' }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    strategy:
+  verify:
+    name: Verify ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: &every
       fail-fast: false
       matrix:
-        seed: [0, 100, 200, 300]
-        control: [false]
-        include:
-          - seed: 0
-            control: true
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify
+  more:
+    name: 400 more on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: *every
     defaults:
       run:
         shell: bash
@@ -27,16 +33,4 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-blood
       - run: blood build --release
-      - name: Fetch Blood's source
-        run: git -c core.autocrlf=false -c core.longpaths=true clone -q --depth 1 --branch v0.0.29 https://github.com/anomalyco/blood "$RUNNER_TEMP/blood-source"
-      - if: matrix.control
-        run: sed -i 's/time.monotonic() + 5$/time.monotonic() - 1/' tools/watch-test && git diff
-      - name: Log what Windows refuses and run more at once
-        run: |
-          sed -i 's/^        time.sleep(.01)$/        print("refused", e0, flush=True); time.sleep(.01)/; s/^        except OSError as e:$/        except OSError as e:\n            e0 = f"{change.__name__} {e.winerror}"/; s/(os.cpu_count() or 4) \/\/ 4/6/' tools/watch-test
-          git diff
-      - run: |
-          time tools/watch-test "$RUNNER_TEMP/blood-source" --projects 100 --seed ${{ matrix.seed }} > out.txt || code=$?
-          grep ^refused out.txt | sort | uniq -c || echo "nothing refused"
-          grep -v ^refused out.txt
-          exit ${code:-0}
+      - run: time tools/watch-test . --projects 400 --seed 1000

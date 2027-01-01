@@ -150,7 +150,7 @@ def main():
     args = ap.parse_args()
     files = [p for p in sources(args.workspace) if p.stat().st_size < 40000]
     if not files: sys.exit(f"{args.workspace}: no .blood or .🩸 files")
-    with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 4) // 4)) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max(4, (os.cpu_count() or 4) // 4)) as pool:
         found = [w for ws in pool.map(lambda s: differs(files, s), range(args.seed, args.seed + args.projects)) for w in ws]
     print("\n".join(found[:20] + [f"{args.projects} projects, {len(found)} with differences"]))
     sys.exit(1 if found else 0)
