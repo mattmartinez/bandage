@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [0, 40, 80, 120]
+        seed: [0, 100, 200, 300]
         control: [false]
         include:
           - seed: 0
@@ -31,4 +31,12 @@ jobs:
         run: git -c core.autocrlf=false -c core.longpaths=true clone -q --depth 1 --branch v0.0.29 https://github.com/anomalyco/blood "$RUNNER_TEMP/blood-source"
       - if: matrix.control
         run: sed -i 's/time.monotonic() + 5$/time.monotonic() - 1/' tools/watch-test && git diff
-      - run: time tools/watch-test "$RUNNER_TEMP/blood-source" --projects 40 --seed ${{ matrix.seed }}
+      - name: Log what Windows refuses and run more at once
+        run: |
+          sed -i 's/^        time.sleep(.01)$/        print("refused", e0, flush=True); time.sleep(.01)/; s/^        except OSError as e:$/        except OSError as e:\n            e0 = f"{change.__name__} {e.winerror}"/; s/(os.cpu_count() or 4) \/\/ 4/6/' tools/watch-test
+          git diff
+      - run: |
+          time tools/watch-test "$RUNNER_TEMP/blood-source" --projects 100 --seed ${{ matrix.seed }} > out.txt || code=$?
+          grep ^refused out.txt | sort | uniq -c || echo "nothing refused"
+          grep -v ^refused out.txt
+          exit ${code:-0}
